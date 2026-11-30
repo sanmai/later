@@ -147,6 +147,46 @@ $deferred->get(); // returns $result
 
 This deferred-but-not-deferred object implements the same interface, and can be used anywhere where a normal `Deferred` object would go.
 
+## Failures Are Cached
+
+A common way to compute a value on first use is the null coalescing assignment:
+
+```php
+private function rates(): RatesClient
+{
+    return $this->rates ??= $this->connectToRatesApi();
+}
+```
+
+If `connectToRatesApi()` throws, nothing is cached, and the next call to `rates()` tries again. In a loop, each iteration makes a new call to a service that already fails, and each call waits for its own timeouts and retries:
+
+```php
+foreach ($orders as $order) {
+    $this->rates()->convert($order); // one more failing call per order
+}
+```
+
+A `Deferred` object runs its generator once. If the generator throws, each later call to `get()` throws the same exception immediately, without a new call:
+
+```php
+$this->rates = lazy($this->connectToRatesApi()); // now yields the client
+
+foreach ($orders as $order) {
+    $this->rates->get()->convert($order); // one call in total
+}
+```
+
+The same applies to `null`: `??=` cannot cache `null` and computes it again on each access, but a `Deferred` object caches `null` as any other value.
+
+| If the computation | `??=`                     | `Deferred`                      |
+| ------------------ | ------------------------- | ------------------------------- |
+| throws             | runs again on next access | throws the same exception again |
+| returns `null`     | runs again on next access | returns the cached `null`       |
+
+The cache is per object. It does not prevent calls from other processes, such as other PHP-FPM workers. In a long-running process, such as a queue worker, a failed `Deferred` object continues to throw until you discard it, even after the service recovers. Create `Deferred` objects for each request or job, not for each process.
+
+To try again, create a new `Deferred` object. The exception is the same instance each time, so its stack trace shows the first failure.
+
 # Writing Tests
 
 The underlying `Deferred` object is fairly lax about input types. It will be happy to accept any `iterable`, not just generators.
