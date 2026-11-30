@@ -21,7 +21,7 @@ declare(strict_types=1);
 namespace Later\Interfaces;
 
 /**
- * @template T
+ * @template-covariant T
  * @mixin T
  */
 interface Deferred

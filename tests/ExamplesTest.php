@@ -21,6 +21,7 @@ declare(strict_types=1);
 namespace Tests\Later;
 
 use Tests\Later\Examples\Calculator;
+use Tests\Later\Examples\CuriousDolphins;
 use Tests\Later\Examples\DeepThought;
 use Tests\Later\Examples\HyperIntelligentMice;
 
@@ -95,5 +96,19 @@ final class ExamplesTest extends TestCase
         $nextCalcTime = microtime(true) - $start;
 
         $this->assertLessThan($calcTime, $nextCalcTime);
+    }
+
+    public function testNullableWithoutSupercomputer(): void
+    {
+        $dolphins = new CuriousDolphins(null);
+
+        $this->assertNull($dolphins->getAnswer());
+    }
+
+    public function testNullableWithSupercomputer(): void
+    {
+        $dolphins = new CuriousDolphins(new DeepThought());
+
+        $this->assertSame(42, $dolphins->getAnswer());
     }
 }
